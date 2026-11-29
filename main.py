@@ -12,6 +12,7 @@ Run locally with:
 The grader runs it with no network and expects /output/entry.png.
 """
 
+import hashlib
 import os
 import shutil
 import sys
@@ -36,8 +37,11 @@ def picture_problems(path):
     else:
         problems.append("picture: entry.png is not a PNG file")
         return problems
-    if width > MAX_WIDTH or height > MAX_HEIGHT:
-        problems.append(f"picture: {width}x{height} > {MAX_WIDTH}x{MAX_HEIGHT}")
+    if (width, height) != (MAX_WIDTH, MAX_HEIGHT):
+        problems.append(
+            f"picture: {width}x{height}, expected exactly "
+            f"{MAX_WIDTH}x{MAX_HEIGHT}"
+        )
     return problems
 
 
@@ -53,7 +57,16 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / "entry.png"
     shutil.copyfile(source, target)
-    print(f"wrote {target} ({target.stat().st_size} bytes)")
+    source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+    target_hash = hashlib.sha256(target.read_bytes()).hexdigest()
+    if source_hash != target_hash:
+        print(
+            f"copy mismatch: {target} sha256 {target_hash} "
+            f"!= source {source_hash}",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"wrote {target} ({target.stat().st_size} bytes, sha256 {target_hash})")
     return 0
 
 
